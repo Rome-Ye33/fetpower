@@ -78,7 +78,8 @@ export function chequeVins(c: Cheque): string[] {
 
 /**
  * 页面顶部的提醒：今天到期 / 明日到期 / 本周到期 / 到期没存 / 已存没到账（“已到账没报回款”随报款一起去掉了，Rome 2026-11-16）。
- * 一张票只落在一个里面：明天的算「明日到期」，「本周到期」从后天算起（Rome 2026-11-19「支票表设置个明日到期的分类」）。
+ * 「明日到期」Rome 2026-11-19「支票表设置个明日到期的分类」。「本周到期」从今天算到这周日，今天、明天到期的也在里面
+ * （Rome 2026-11-30「今日到期也要放在本周到期」；11-19 到 11-30 是从后天算起的）。过了期还没存的只在「到期还没存」里。
  */
 export type ChequeAlert = 'due_today' | 'due_tomorrow' | 'due_week' | 'overdue' | 'deposited'
 export const CHEQUE_ALERTS: ChequeAlert[] = ['due_today', 'due_tomorrow', 'due_week', 'overdue', 'deposited']
@@ -120,8 +121,8 @@ export function inAlert(c: Cheque, a: ChequeAlert): boolean {
       // 跨周也算：周日看到的是周一的
       return OPEN.includes(c.status ?? '') && d === 1
     case 'due_week':
-      // 今天、明天的分别算在「今天到期」「明日到期」里，这里只算后天到本周日
-      return OPEN.includes(c.status ?? '') && d != null && d > 1 && d <= daysLeftThisWeek()
+      // 今天到本周日，今天、明天的也算（同时也在「今天到期」「明日到期」里）
+      return OPEN.includes(c.status ?? '') && d != null && d >= 0 && d <= daysLeftThisWeek()
     case 'overdue':
       return OPEN.includes(c.status ?? '') && d != null && d < 0
     case 'deposited':

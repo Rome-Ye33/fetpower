@@ -77,16 +77,17 @@ export function chequeVins(c: Cheque): string[] {
 }
 
 /**
- * 页面顶部的提醒：今天到期 / 明日到期 / 本周到期 / 到期没存 / 已存没到账（“已到账没报回款”随报款一起去掉了，Rome 2026-11-16）。
- * 「明日到期」Rome 2026-11-19「支票表设置个明日到期的分类」。「本周到期」从今天算到这周日，今天、明天到期的也在里面
- * （Rome 2026-11-30「今日到期也要放在本周到期」；11-19 到 11-30 是从后天算起的）。过了期还没存的只在「到期还没存」里。
+ * 页面顶部的提醒：今天到期 / 本周到期 / 下周到期 / 到期没存 / 已存没到账（“已到账没报回款”随报款一起去掉了，Rome 2026-11-16）。
+ * 「本周到期」从今天算到这周日，今天到期的也在里面（Rome 2026-11-30「今日到期也要放在本周到期」；11-19 到 11-30 是从后天算起的）；
+ * 「下周到期」= 下周一到下周日。「明日到期」（2026-11-19 加的）Rome 2026-11-30「去掉明日到期，增加下周到期」拿掉了。
+ * 过了期还没存的只在「到期还没存」里。
  */
-export type ChequeAlert = 'due_today' | 'due_tomorrow' | 'due_week' | 'overdue' | 'deposited'
-export const CHEQUE_ALERTS: ChequeAlert[] = ['due_today', 'due_tomorrow', 'due_week', 'overdue', 'deposited']
+export type ChequeAlert = 'due_today' | 'due_week' | 'due_next_week' | 'overdue' | 'deposited'
+export const CHEQUE_ALERTS: ChequeAlert[] = ['due_today', 'due_week', 'due_next_week', 'overdue', 'deposited']
 export const CHEQUE_ALERT_LABEL: Record<ChequeAlert, string> = {
   due_today: '今天到期',
-  due_tomorrow: '明日到期',
   due_week: '本周到期',
+  due_next_week: '下周到期',
   overdue: '到期还没存',
   deposited: '已存没到账',
 }
@@ -104,7 +105,7 @@ export function daysLeftThisWeek(today: string = todayAccra()): number {
 /**
  * 排提醒用的天数：还没存的票定了「计划存票日期」就按计划日期算，没定的按到期日期算。
  * Rome 2026-11-18 17:52「我希望定好存票日后，存票日期当天支票会出现在今天到期列表」：
- * 过期的票定了将来某天的计划，先从「到期还没存」退出来，前一天进「明日到期」，到计划那天进「今天到期」，过了还没存再回去。
+ * 过期的票定了将来某天的计划，先从「到期还没存」退出来，进「本周到期」/「下周到期」，到计划那天进「今天到期」，过了还没存再回去。
  * 「到期日期」那一列显示的还是真正的到期日和「过了 N 天」，不走这里。
  */
 export function daysToAct(c: Cheque, today: string = todayAccra()): number | null {
@@ -117,12 +118,14 @@ export function inAlert(c: Cheque, a: ChequeAlert): boolean {
   switch (a) {
     case 'due_today':
       return OPEN.includes(c.status ?? '') && d === 0
-    case 'due_tomorrow':
-      // 跨周也算：周日看到的是周一的
-      return OPEN.includes(c.status ?? '') && d === 1
     case 'due_week':
-      // 今天到本周日，今天、明天的也算（同时也在「今天到期」「明日到期」里）
+      // 今天到本周日，今天的也算（同时也在「今天到期」里）
       return OPEN.includes(c.status ?? '') && d != null && d >= 0 && d <= daysLeftThisWeek()
+    case 'due_next_week': {
+      // 下周一到下周日（周日看到的就是明天起那 7 天）
+      const left = daysLeftThisWeek()
+      return OPEN.includes(c.status ?? '') && d != null && d > left && d <= left + 7
+    }
     case 'overdue':
       return OPEN.includes(c.status ?? '') && d != null && d < 0
     case 'deposited':
@@ -145,7 +148,7 @@ export function actDate(c: Cheque): string | null {
 }
 
 /**
- * 支票存票审批单（Rome 2026-11-19：明日到期的列表全选打印，有金额的照印，没写金额的业务部确认金额，
+ * 支票存票审批单（Rome 2026-11-19：明天到期的列表全选打印，有金额的照印，没写金额的业务部确认金额，
  * 应收会计、财务主管（原来叫财务经理，Rome 11:33 改的）、销售部签字）：新标签页打开打印页，勾中的支票 id 放在地址里。
  */
 export function printDepositForm(ids: number[]) {
